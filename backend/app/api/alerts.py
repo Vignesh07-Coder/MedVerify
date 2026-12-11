@@ -1,13 +1,13 @@
-from fastapi import APIRouter, HTTPException
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from datetime import datetime
-from typing import List, Optional
-import uuid
 
-router = APIRouter()
+from app.core.security import require_roles
+from app.services.alert_service import alert_service
 
-# In-memory storage for alerts (replace with database later)
-alerts_db = []
+router = APIRouter(tags=["alerts"])
+
 
 class AlertCreate(BaseModel):
     patient_id: str
@@ -17,58 +17,41 @@ class AlertCreate(BaseModel):
     recommendation: Optional[str] = None
     patient_name: Optional[str] = None
 
-class AlertResponse(BaseModel):
-    alert_id: str
-    patient_id: str
-    patient_name: Optional[str] = None
-    severity: str
-    reason: str
-    source: str
-    recommendation: Optional[str] = None
-    status: str
-    created_at: str
 
-@router.get("/alerts", response_model=List[AlertResponse])
-async def get_alerts():
-    """Get all alerts"""
-    return alerts_db
+@router.get("/alerts/active", dependencies=[Depends(require_roles("doctor", "admin"))])
+def get_active_alerts():
+    """Return active alerts enriched with patient reports."""
+    return {"alerts": alert_service.list_active_alerts()}
 
-@router.post("/alerts", response_model=AlertResponse)
-async def create_alert(alert: AlertCreate):
-    """Create a new alert"""
-    new_alert = AlertResponse(
-        alert_id=f"alert_{uuid.uuid4().hex[:8]}",
-        patient_id=alert.patient_id,
-        patient_name=alert.patient_name,
+
+@router.post("/alerts/{alert_id}/ack", dependencies=[Depends(require_roles("doctor", "admin"))])
+def acknowledge_alert(alert_id: str):
+    """Mark an alert as acknowledged."""
+    updated = alert_service.acknowledge_alert(alert_id)
+    if updated is None:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    return {"alert": updated}
+
+
+@router.get("/alerts", dependencies=[Depends(require_roles("doctor", "admin"))])
+def get_alerts():
+    """List active alerts."""
+    return alert_service.list_active_alerts()
+
+
+@router.post("/alerts", dependencies=[Depends(require_roles("doctor", "admin"))])
+def create_alert(alert: AlertCreate):
+    """Create a new alert in Redis/AlertService."""
+    payload = {
+        "source": alert.source or "manual",
+        "recommendation": alert.recommendation or alert.reason,
+    }
+    if alert.patient_name:
+        payload["patient_name"] = alert.patient_name
+
+    return alert_service.create_alert(
+        user_id=alert.patient_id,
         severity=alert.severity,
         reason=alert.reason,
-        source=alert.source,
-        recommendation=alert.recommendation or alert.reason,
-        status="open",
-        created_at=datetime.utcnow().isoformat()
+        payload=payload,
     )
-    alerts_db.append(new_alert)
-    return new_alert
-
-@router.patch("/alerts/{alert_id}")
-async def update_alert(alert_id: str, status: str):
-    """Update alert status"""
-    for alert in alerts_db:
-        if alert.alert_id == alert_id:
-            alert.status = status
-            return {"message": "Alert updated", "alert_id": alert_id, "status": status}
-    raise HTTPException(status_code=404, detail="Alert not found")
-# Add demo alert if no alerts exist
-if not alerts_db:
-    alerts_db.append(AlertResponse(
-        alert_id="alert_demo_001",
-        patient_id="+919876543210",
-        patient_name="Demo Patient",
-        severity="HIGH",
-        reason="Chest pain detected (demo - send 'chest pain' to WhatsApp for real alerts)",
-        source="whatsapp_symptom",
-        recommendation="Seek immediate medical attention",
-        status="open",
-        created_at=datetime.utcnow().isoformat()
-    ))
-    print("✅ Demo alert added!")
