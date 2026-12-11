@@ -7,8 +7,13 @@ import { routePatientId } from "../services/api";
 const decisionKey = (patientId) => `medverify-recommendation-${patientId}`;
 
 function getRecommendationDecision(patientId) {
-  const value = window.localStorage.getItem(decisionKey(patientId));
-  return value ? JSON.parse(value) : null;
+  try {
+    const value = window.localStorage.getItem(decisionKey(patientId));
+    return value ? JSON.parse(value) : null;
+  } catch {
+    window.localStorage.removeItem(decisionKey(patientId));
+    return null;
+  }
 }
 
 function recordRecommendationDecision(patientId, action) {

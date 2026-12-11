@@ -19,7 +19,7 @@ export default function PatientHistory() {
       if (!term) return true;
       return `${patient.name} ${patient.id}`.toLowerCase().includes(term);
     });
-  }, [searchTerm]);
+  }, [searchTerm, patients]);
 
   const displayPatients = selectedPatient
     ? (showAll ? filteredPatients : [selectedPatient])

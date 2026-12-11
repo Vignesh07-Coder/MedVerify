@@ -11,6 +11,7 @@ import {
 import PageShell from "../components/layout/PageShell";
 import { useAuth } from "../context/AuthContext";
 import { displaySpecialty, displayUserName, userInitials } from "../utils/profile";
+import { updateCurrentUser } from "../services/api";
 
 export default function EditProfile() {
   const { user } = useAuth();
@@ -43,14 +44,23 @@ export default function EditProfile() {
     });
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-
-    setSaved(true);
-
-    setTimeout(() => {
-      setSaved(false);
-    }, 3000);
+    try {
+      await updateCurrentUser({
+        name: formData.name,
+        phone: formData.phone,
+        specialty: formData.specialization,
+        settings: {
+          hospital: formData.hospital,
+          experience: formData.experience,
+        },
+      });
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 3000);
+    } catch (error) {
+      window.alert(error.message);
+    }
   };
 
   return (

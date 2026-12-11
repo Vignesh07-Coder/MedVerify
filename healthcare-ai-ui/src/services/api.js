@@ -222,6 +222,14 @@ function getStoredToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
 
+export function clearStoredSession() {
+  if (typeof localStorage === "undefined") return;
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem("medverify_user");
+  localStorage.removeItem("role");
+  window.dispatchEvent(new CustomEvent("medverify:session-expired"));
+}
+
 async function request(path, options = {}) {
   const { auth = true, headers = {}, ...fetchOptions } = options;
   const token = auth ? getStoredToken() : null;
@@ -243,6 +251,9 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      clearStoredSession();
+    }
     let message = `Request failed (${response.status})`;
 
     try {
@@ -278,6 +289,9 @@ async function requestBlob(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      clearStoredSession();
+    }
     let message = `Request failed (${response.status})`;
 
     try {
@@ -329,9 +343,25 @@ export async function verifyLoginOtp(payload) {
   });
 }
 
+export async function logoutUser() {
+  try {
+    await request("/auth/logout", { method: "POST" });
+  } finally {
+    clearStoredSession();
+  }
+}
+
 export async function fetchCurrentUser(token) {
   return request("/auth/me", {
     headers: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export async function updateCurrentUser(payload) {
+  return request("/auth/me", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
   });
 }
 

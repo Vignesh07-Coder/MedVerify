@@ -42,7 +42,8 @@ class DoctorFlow(BaseFlow):
                     f"Specialty: {data.get('specialty')}\n"
                     f"Mode: {data.get('mode')}\n"
                     f"Language: {data.get('preferred_language')}\n\n"
-                    "Doctor matching can be plugged in next."
+                    "Your preferences are saved. Ask a clinic or doctor to confirm availability "
+                    "and complete the booking."
                 ),
                 next_flow="completed",
             )

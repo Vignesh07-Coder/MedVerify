@@ -138,7 +138,12 @@ class TriageService:
     ]
     
     @classmethod
-    def analyze_symptoms(cls, symptoms: List[str], duration: Optional[str] = None) -> Dict[str, Any]:
+    def analyze_symptoms(
+        cls,
+        symptoms: List[str],
+        duration: Optional[str] = None,
+        age: Optional[int] = None,
+    ) -> Dict[str, Any]:
         """
         Analyze symptoms and determine severity
         
@@ -152,21 +157,31 @@ class TriageService:
         """
         import time
         
-        symptoms_lower = [s.lower().strip() for s in symptoms]
+        symptoms_lower = [s.lower().strip() for s in symptoms if s.strip()]
+        high_matches = []
+        for symptom in symptoms_lower:
+            high_matches.extend(
+                match for match in cls.HIGH_SEVERITY_SYMPTOMS
+                if match in symptom
+            )
         
-        # Check for HIGH severity
-        high_symptoms = [s for s in symptoms_lower if s in cls.HIGH_SEVERITY_SYMPTOMS]
-        if high_symptoms:
+        if high_matches:
+            high_matches = list(dict.fromkeys(high_matches))
             return {
                 "severity": "HIGH",
-                "reason": f"Detected: {', '.join(high_symptoms)}",
+                "reason": f"Detected: {', '.join(high_matches)}",
                 "recommendation": "⚠️ Seek immediate medical attention. Call emergency services or go to nearest ER.",
                 "symptoms_analyzed": symptoms,
                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             }
         
-        # Check for MEDIUM severity
-        medium_symptoms = [s for s in symptoms_lower if s in cls.MEDIUM_SEVERITY_SYMPTOMS]
+        medium_symptoms = [
+            match
+            for symptom in symptoms_lower
+            for match in cls.MEDIUM_SEVERITY_SYMPTOMS
+            if match in symptom
+        ]
+        medium_symptoms = list(dict.fromkeys(medium_symptoms))
         if medium_symptoms:
             return {
                 "severity": "MEDIUM",
@@ -176,11 +191,23 @@ class TriageService:
                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             }
         
-        # LOW severity
+        age_adjustment = ""
+        if age is not None and age < 1:
+            age_adjustment = " Infant presentation warrants prompt clinical review."
+        elif age is not None and age >= 65:
+            age_adjustment = " Older adult presentation warrants prompt clinical review."
+
+        duration_adjustment = ""
+        if duration and re.search(r"(week|month|persistent|progressive)", duration.lower()):
+            duration_adjustment = " Persistent or progressive symptoms should be reviewed by a clinician."
+
         return {
             "severity": "LOW",
             "reason": "Non-urgent symptoms reported",
-            "recommendation": "💊 Monitor symptoms at home. Schedule a routine appointment if needed.",
+            "recommendation": (
+                "Monitor symptoms and arrange routine medical follow-up if they persist."
+                f"{age_adjustment}{duration_adjustment}"
+            ),
             "symptoms_analyzed": symptoms,
             "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
         }
@@ -229,9 +256,11 @@ class SummarizationService:
         medication_pattern = r'(\w+\s?\w*)\s?(?:mg|mcg|g|ml|tablet|capsule|injection)'
         medications = re.findall(medication_pattern, text_lower)
         
-        summary = f"📋 Medical Report Summary:\n\n{text[:300]}..."
-        if len(text) > 300:
-            summary += "\n\n(Full text available for detailed review)"
+        cleaned = re.sub(r"\s+", " ", text).strip()
+        summary = (
+            "Structured extraction is limited to text explicitly present in the document. "
+            f"{cleaned[:500]}"
+        )
         
         return {
             "summary": summary,

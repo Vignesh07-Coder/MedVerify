@@ -1,7 +1,21 @@
 import { useState } from "react";
 import PageShell from "../components/layout/PageShell";
+import { useLiveAlerts } from "../hooks/useLiveAlerts";
+
+function downloadCsv(filename, rows) {
+  const escape = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+  const csv = rows.map((row) => row.map(escape).join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 export default function ExportData() {
+  const { patients, alerts } = useLiveAlerts();
   const [exportStatus, setExportStatus] = useState({
     records: null,
     reports: null,
@@ -10,10 +24,35 @@ export default function ExportData() {
 
   const handleExport = (key) => {
     setExportStatus((current) => ({ ...current, [key]: "loading" }));
-
-    window.setTimeout(() => {
+    try {
+      if (key === "records") {
+        downloadCsv("medverify-patient-records.csv", [
+          ["Patient ID", "Name", "Phone", "Severity", "Issue", "Admitted", "Organ", "Age"],
+          ...patients.map((patient) => [
+            patient.id, patient.name, patient.phone, patient.severity, patient.disease,
+            patient.admitted, patient.organ, patient.age,
+          ]),
+        ]);
+      } else if (key === "reports") {
+        downloadCsv("medverify-reports.csv", [
+          ["Patient ID", "Report Name", "Uploaded At"],
+          ...patients.flatMap((patient) =>
+            patient.reports.map((report) => [patient.id, report.name, report.createdAt || ""])
+          ),
+        ]);
+      } else {
+        downloadCsv("medverify-analytics.csv", [
+          ["Metric", "Value"],
+          ["Active patients", patients.length],
+          ["Critical patients", patients.filter((patient) => patient.severity === "Critical").length],
+          ["Active alerts", alerts.length],
+          ["Uploaded reports", patients.reduce((total, patient) => total + patient.reports.length, 0)],
+        ]);
+      }
       setExportStatus((current) => ({ ...current, [key]: "done" }));
-    }, 1500);
+    } catch (error) {
+      setExportStatus((current) => ({ ...current, [key]: `error:${error.message}` }));
+    }
   };
 
   return (

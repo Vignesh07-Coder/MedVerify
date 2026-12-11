@@ -179,6 +179,7 @@ class AuthService:
             "specialty": user.get("specialty"),
             "verified": user.get("verified", False),
             "createdAt": user.get("created_at"),
+            "settings": user.get("settings") or {},
         }
 
     def _create_session(self, user_id: str) -> str:
@@ -392,6 +393,38 @@ class AuthService:
                 return None
 
         return self._public_user(user) if user else None
+
+    def revoke_token(self, token: str) -> None:
+        redis_client.delete(f"{self.TOKEN_PREFIX}{token}")
+
+    def update_profile(
+        self,
+        token: str,
+        *,
+        name: str | None = None,
+        phone: str | None = None,
+        specialty: str | None = None,
+        settings: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        user_id = redis_client.get(f"{self.TOKEN_PREFIX}{token}")
+        user = self._get_user(user_id) if user_id else None
+        if not user:
+            return None
+
+        if name is not None:
+            user["name"] = name.strip() or user["name"]
+        if phone is not None:
+            normalized_phone = self._normalize_phone(phone)
+            if normalized_phone:
+                user["phone"] = normalized_phone
+        if specialty is not None:
+            user["specialty"] = specialty.strip() or user.get("specialty")
+        if settings is not None:
+            existing = user.get("settings") or {}
+            user["settings"] = {**existing, **settings}
+
+        self._save_user(user)
+        return self._public_user(user)
 
     def list_doctors(self) -> list[dict[str, Any]]:
         doctors: list[dict[str, Any]] = []

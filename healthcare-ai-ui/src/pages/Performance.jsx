@@ -8,12 +8,11 @@ export default function Performance() {
 
   const totalPatients = patients.length;
   const responseTime = `${Math.max(8, Math.round(totalPatients / 2))} mins`;
+  const periodFactor = period === "Today" ? 1 : period === "This Week" ? 7 : 30;
   const peakDayCases = totalPatients;
-  const averageDailyCases = Math.max(1, Math.round(totalPatients * 0.75));
+  const averageDailyCases = Math.max(1, Math.round(totalPatients / periodFactor));
 
   const metrics = [
-    { key: "accuracy", label: "Diagnosis accuracy", value: "96%", progress: 96, accent: "bg-cyan-500" },
-    { key: "response", label: "Response time", value: responseTime, progress: 78, accent: "bg-emerald-500" },
     { key: "resolved", label: "Cases resolved", value: patients.filter((patient) => patient.severity !== "Critical").length.toString(), progress: 82, accent: "bg-amber-500" },
     { key: "escalations", label: "Emergency escalations", value: patients.filter((patient) => patient.severity === "Critical").length.toString(), progress: 68, accent: "bg-red-500" },
   ];

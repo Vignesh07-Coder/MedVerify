@@ -99,7 +99,7 @@ export default function RoleSelection() {
               </p>
 
               <div className="mt-8 text-cyan-400 font-semibold">
-                Continue as Admin â†’
+                Continue as Admin →
               </div>
             </div>
 

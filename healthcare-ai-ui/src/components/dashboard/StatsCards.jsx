@@ -45,17 +45,6 @@ export default function StatsCards({ patients = [], alerts = [], reportPatients 
     "AI Clinical Alerts": "/alerts",
   };
 
-  const trendMap = {
-    "Active Patients": { value: "+2", positive: true },
-    "Critical Cases": { value: "+1", positive: false },
-    "ICU Occupancy": { value: "-5%", positive: true },
-    "Emergency Alerts": { value: "+3", positive: false },
-    "Pending Reviews": { value: "-2", positive: true },
-    "Admitted Patients": { value: "+6", positive: true },
-    "Discharged Patients": { value: "+1", positive: true },
-    "AI Clinical Alerts": { value: "-1", positive: true },
-  };
-
   const dynamicStats = [
     { ...stats[0], value: patients.filter(p => p.admitted === "Yes").length },
     { ...stats[1], value: patients.filter(p => p.severity === "Critical").length },
@@ -71,7 +60,6 @@ export default function StatsCards({ patients = [], alerts = [], reportPatients 
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
       {dynamicStats.map((item) => {
         const colors = colorMap[item.title];
-        const trend = trendMap[item.title];
         const navPath = navigationMap[item.title];
 
         return (
@@ -84,12 +72,6 @@ export default function StatsCards({ patients = [], alerts = [], reportPatients 
               <div className={`p-3 rounded-xl ${colors.bg}`}>
                 <span className={colors.icon}>{iconMap[item.title]}</span>
               </div>
-              {trend && (
-                <div className={`flex items-center gap-1 text-xs font-semibold ${trend.positive ? 'text-emerald-600' : 'text-red-600'}`}>
-                  {trend.positive ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
-                  {trend.value}
-                </div>
-              )}
             </div>
             <p className="text-sm font-semibold uppercase tracking-[0.15em] text-slate-600">{item.title}</p>
             <p className="mt-3 text-3xl font-bold text-slate-900">{item.value}</p>

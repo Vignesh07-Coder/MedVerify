@@ -1,16 +1,25 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
 import { useLiveAlerts } from "../hooks/useLiveAlerts";
 import { routePatientId } from "../services/api";
 
 export default function Patients() {
+  const location = useLocation();
   const [search, setSearch] = useState("");
   const [severityFilter, setSeverityFilter] = useState("all");
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
   const navigate = useNavigate();
   const { patients, isLoading, error, lastUpdated } = useLiveAlerts();
+
+  useEffect(() => {
+    if (typeof location.state?.searchTerm === "string") {
+      setSearch(location.state.searchTerm);
+      setCurrentPage(1);
+    }
+  }, [location.state]);
 
   const filteredPatients = patients.filter((patient) => {
     const normalizedSearch = search.toLowerCase();

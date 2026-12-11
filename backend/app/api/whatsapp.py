@@ -11,11 +11,26 @@ from app.services.alert_service import alert_service
 from app.services.orchestrator import orchestrator
 from app.services.report_service import report_service
 from app.services.ai_integration import AIFlowIntegration
+from app.services.orchestrator import session_manager
 
 router = APIRouter()
 
 # Initialize AI integration
 ai_integration = AIFlowIntegration()
+
+ALLOWED_TWILIO_MEDIA_HOSTS = {"api.twilio.com", "media.twilio.com"}
+MAX_WHATSAPP_MEDIA_BYTES = 15 * 1024 * 1024
+
+
+def _validate_media_url(media_url: str) -> None:
+    from urllib.parse import urlparse
+
+    parsed = urlparse(media_url)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_TWILIO_MEDIA_HOSTS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="WhatsApp media URL is not an allowed Twilio media host.",
+        )
 
 
 def _verify_twilio_signature(request: Request, form_values: dict[str, str]) -> None:
@@ -81,11 +96,14 @@ async def whatsapp_webhook(request: Request):
             "wa_id": form.get("WaId"),
         },
     )
+    session = session_manager.get_session(from_number)
+    session.data.setdefault("flow_data", {})
 
     # ============================================
     # AI INTEGRATION: Process images (prescriptions/reports)
     # ============================================
     if media_urls:
+        _validate_media_url(media_urls[0])
         # Create report as before
         report = report_service.create_report(
             patient_id=from_number,
@@ -95,14 +113,23 @@ async def whatsapp_webhook(request: Request):
         
         # NEW: Process with AI/OCR
         try:
-            # Download the image from the media URL
-            async with httpx.AsyncClient() as client:
-                media_response = await client.get(media_urls[0])
+            auth = None
+            if settings.twilio_account_sid and settings.twilio_auth_token:
+                auth = (settings.twilio_account_sid, settings.twilio_auth_token)
+
+            async with httpx.AsyncClient(follow_redirects=False, timeout=20) as client:
+                media_response = await client.get(media_urls[0], auth=auth)
+                media_response.raise_for_status()
+                if len(media_response.content) > MAX_WHATSAPP_MEDIA_BYTES:
+                    raise HTTPException(
+                        status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                        detail="WhatsApp media attachment exceeds the 15 MB limit.",
+                    )
                 image_bytes = media_response.content
             
             # Extract text using AI OCR
             ocr_result = await ai_integration.process_image_message(
-                image_bytes, from_number, {}
+                image_bytes, from_number, session.data
             )
             
             # If emergency keywords detected, create HIGH severity alert
@@ -119,7 +146,8 @@ async def whatsapp_webhook(request: Request):
                 )
             
             # Store OCR text in session for later use
-            print(f"OCR extracted: {ocr_result.get('ocr_text', '')[:100]}...")
+            session.data["ocr_text"] = ocr_result.get("ocr_text", "")
+            session_manager.save_session(session)
             
         except Exception as ai_error:
             print(f"AI processing error: {ai_error}")
@@ -138,7 +166,7 @@ async def whatsapp_webhook(request: Request):
         
         if symptoms:
             try:
-                ai_result = await ai_integration.process_symptom_message(symptoms, {})
+                ai_result = await ai_integration.process_symptom_message(symptoms, session.data)
                 
                 # Create alert based on severity
                 if ai_result.get("should_create_alert"):

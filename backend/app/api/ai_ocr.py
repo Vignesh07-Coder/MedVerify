@@ -3,9 +3,12 @@ AI/OCR Routes for MedVerify
 All endpoints use real services from ocr_service.py - no static data
 """
 
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
+from fastapi.concurrency import run_in_threadpool
+from fastapi import status
 from pydantic import BaseModel
 from typing import List, Optional
+from app.core.security import require_roles
 
 router = APIRouter(tags=["AI/OCR"])
 
@@ -50,7 +53,10 @@ async def health_check():
 
 
 @router.post("/ai-ocr/triage/analyze")
-async def analyze_symptoms(request: SymptomRequest):
+async def analyze_symptoms(
+    request: SymptomRequest,
+    _current_user: dict = Depends(require_roles("doctor", "admin")),
+):
     """
     Analyze symptoms and determine severity
     Uses real triage service from ocr_service.py
@@ -61,7 +67,8 @@ async def analyze_symptoms(request: SymptomRequest):
         # Call the real service (no static data)
         result = triage_service.analyze_symptoms(
             request.symptoms, 
-            request.duration
+            request.duration,
+            request.age,
         )
         
         return {
@@ -85,7 +92,10 @@ async def analyze_symptoms(request: SymptomRequest):
 
 
 @router.post("/ai-ocr/report/summarize")
-async def summarize_report(request: SummarizeRequest):
+async def summarize_report(
+    request: SummarizeRequest,
+    _current_user: dict = Depends(require_roles("doctor", "admin")),
+):
     """
     Summarize extracted medical report text
     Uses real summarization service from ocr_service.py
@@ -116,15 +126,18 @@ async def summarize_report(request: SummarizeRequest):
 
 
 @router.post("/ai-ocr/ocr/extract")
-async def extract_ocr(file: UploadFile = File(...)):
+async def extract_ocr(
+    file: UploadFile = File(...),
+    _current_user: dict = Depends(require_roles("doctor", "admin")),
+):
     """
     Extract text from medical image/prescription using EasyOCR
     Uses real OCR service from ocr_service.py
     """
-    if not file.content_type.startswith("image/"):
+    if file.content_type not in {"image/jpeg", "image/png", "image/webp"}:
         raise HTTPException(
-            status_code=400, 
-            detail=f"File must be an image. Got: {file.content_type}"
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=f"Unsupported image type: {file.content_type}",
         )
     
     try:
@@ -140,7 +153,10 @@ async def extract_ocr(file: UploadFile = File(...)):
         
         # Use the real OCR service
         from app.services.ocr_service import ocr_service
-        result = ocr_service.extract_text_from_image(contents)
+        result = await run_in_threadpool(
+            ocr_service.extract_text_from_image,
+            contents,
+        )
         
         # Check if OCR failed
         if "error" in result:

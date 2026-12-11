@@ -65,7 +65,7 @@ export default function TimelinePage() {
       const haystacks = [patient.name, patient.id, patient.disease].join(" ").toLowerCase();
       return haystacks.includes(normalizedSearch);
     });
-  }, [searchTerm]);
+  }, [searchTerm, patients]);
 
   useEffect(() => {
     if (filteredPatients.length === 0) {
@@ -159,8 +159,9 @@ export default function TimelinePage() {
               <div className="absolute left-1.5 top-2 bottom-2 w-px bg-slate-200" aria-hidden="true" />
 
               {historyEntries.map((entry, index) => {
-                const [timePart, ...descriptionParts] = entry.split(" - ");
-                const description = descriptionParts.join(" - ").trim();
+                const separatorIndex = entry.indexOf(": ");
+                const timePart = separatorIndex >= 0 ? entry.slice(0, separatorIndex) : "Update";
+                const description = separatorIndex >= 0 ? entry.slice(separatorIndex + 2).trim() : entry;
                 const eventStyle = getEventStyle(entry);
 
                 return (

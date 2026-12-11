@@ -72,6 +72,7 @@ export default function App() {
         <Route path="/patient-login" element={<PatientLogin />} />
 
         <Route path="/admin-login" element={<AdminLogin />} />
+        <Route path="/about" element={<About />} />
 
         <Route
           path="/admin-dashboard"
@@ -264,10 +265,6 @@ function DashboardShell() {
             element={<Support />}
           />
 
-          <Route
-            path="/about"
-            element={<About />}
-          />
 
           <Route
             path="/edit-profile"

@@ -20,15 +20,7 @@ tiktoken
 
 pillow
 
-pandas
 numpy
-pytest
-pytest-asyncio
-black
-
-isort
-
-ruff
 
 # AI/OCR
 easyocr>=1.7.0

@@ -11,7 +11,6 @@ export default function DailyStats() {
     { label: "Total patients", value: totalPatients, accent: "text-slate-900" },
     { label: "Critical cases", value: criticalCases, accent: "text-red-600" },
     { label: "Reports uploaded", value: reportsUploaded, accent: "text-slate-900" },
-    { label: "AI accuracy", value: "96%", accent: "text-emerald-600" },
   ];
 
   return (

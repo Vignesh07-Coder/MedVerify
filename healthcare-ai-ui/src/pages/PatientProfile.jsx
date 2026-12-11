@@ -2,13 +2,18 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CheckCircle, FileText, XCircle } from "lucide-react";
 import { useLiveAlerts } from "../hooks/useLiveAlerts";
-import { routePatientId } from "../services/api";
+import { openReportFile, routePatientId } from "../services/api";
 
 const decisionKey = (patientId) => `medverify-recommendation-${patientId}`;
 
 function getRecommendationDecision(patientId) {
-  const value = window.localStorage.getItem(decisionKey(patientId));
-  return value ? JSON.parse(value) : null;
+  try {
+    const value = window.localStorage.getItem(decisionKey(patientId));
+    return value ? JSON.parse(value) : null;
+  } catch {
+    window.localStorage.removeItem(decisionKey(patientId));
+    return null;
+  }
 }
 
 function recordRecommendationDecision(patientId, action, reason) {
@@ -73,7 +78,7 @@ export default function PatientProfile() {
   const handleRecommendationAction = (action) => {
     const recordedDecision = recordRecommendationDecision(
       patient.id,
-      action,
+      action === "accept" ? "accepted" : "rejected",
       action === "reject" ? rejectionReason.trim() || "No reason provided" : "Accepted by clinician"
     );
 
@@ -143,15 +148,13 @@ export default function PatientProfile() {
                   <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Active preview</p>
                   <p className="mt-1 text-sm font-semibold text-slate-900">{selectedReport?.name || "No report selected"}</p>
                 </div>
-                {selectedReport?.url && (
-                  <a
-                    href={selectedReport.url}
-                    target="_blank"
-                    rel="noreferrer"
+                {selectedReport?.reportId && (
+                  <button
+                    onClick={() => openReportFile(selectedReport).catch((error) => alert(error.message))}
                     className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700"
                   >
                     Open source
-                  </a>
+                  </button>
                 )}
               </div>
 
@@ -236,8 +239,8 @@ export default function PatientProfile() {
                 <p className="mt-2 text-sm text-slate-600">{recommendationReason}</p>
               </div>
               {patientDecision && (
-                <div className={`rounded-3xl border p-5 ${patientDecision.action === "accept" ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
-                  <p className="font-semibold text-slate-900">Decision recorded: {patientDecision.action === "accept" ? "Accepted" : "Rejected"}</p>
+                <div className={`rounded-3xl border p-5 ${patientDecision.action === "accepted" || patientDecision.action === "accept" ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
+                  <p className="font-semibold text-slate-900">Decision recorded: {patientDecision.action === "accepted" || patientDecision.action === "accept" ? "Accepted" : "Rejected"}</p>
                   <p className="mt-2 text-sm text-slate-600">Recorded at {patientDecision.recordedAt}</p>
                   <p className="mt-2 text-xs text-slate-600">Reason: {patientDecision.reason}</p>
                 </div>

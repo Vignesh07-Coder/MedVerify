@@ -147,4 +147,4 @@ class AIFlowIntegration:
             if symptom in text_lower:
                 found_symptoms.append(symptom)
         
-        return found_symptoms if found_symptoms else ["general discomfort"]
+        return found_symptoms

@@ -5,8 +5,35 @@ import {
   Shield,
   Save,
 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext";
+import { updateCurrentUser } from "../services/api";
 
 export default function PatientSettings() {
+  const { user } = useAuth();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [appointmentAlerts, setAppointmentAlerts] = useState(true);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    setName(user?.name || "");
+    setEmail(user?.email || "");
+    setAppointmentAlerts(user?.settings?.appointmentAlerts !== false);
+  }, [user]);
+
+  const handleSave = async () => {
+    try {
+      await updateCurrentUser({
+        name,
+        settings: { appointmentAlerts },
+      });
+      setSaved(true);
+      window.setTimeout(() => setSaved(false), 3000);
+    } catch (error) {
+      window.alert(error.message);
+    }
+  };
   return (
     <div className="space-y-8">
 
@@ -35,11 +62,15 @@ export default function PatientSettings() {
 
           <input
             placeholder="Full Name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
             className="bg-slate-800 p-4 rounded-2xl"
           />
 
           <input
             placeholder="Email"
+            value={email}
+            readOnly
             className="bg-slate-800 p-4 rounded-2xl"
           />
 
@@ -77,7 +108,11 @@ export default function PatientSettings() {
         </div>
 
         <label className="flex items-center gap-3">
-          <input type="checkbox" />
+          <input
+            type="checkbox"
+            checked={appointmentAlerts}
+            onChange={(event) => setAppointmentAlerts(event.target.checked)}
+          />
           Appointment Alerts
         </label>
 
@@ -101,6 +136,7 @@ export default function PatientSettings() {
       </div>
 
       <button
+        onClick={handleSave}
         className="
         bg-gradient-to-r
         from-blue-500

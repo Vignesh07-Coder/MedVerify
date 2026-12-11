@@ -5,6 +5,7 @@ import {
   requestLoginOtp,
   signupUser,
   verifyLoginOtp,
+  logoutUser,
 } from "../services/api";
 
 const AuthContext = createContext();
@@ -15,8 +16,13 @@ export function AuthProvider({ children }) {
   const [role, setRole] = useState(null);
   const [token, setToken] = useState(localStorage.getItem(TOKEN_KEY) || null);
   const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem(CURRENT_USER_KEY);
-    return stored ? JSON.parse(stored) : null;
+    try {
+      const stored = localStorage.getItem(CURRENT_USER_KEY);
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      localStorage.removeItem(CURRENT_USER_KEY);
+      return null;
+    }
   });
   const [isAuthReady, setIsAuthReady] = useState(!localStorage.getItem(TOKEN_KEY));
 
@@ -165,8 +171,10 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
-    clearSession();
-    setIsAuthReady(true);
+    logoutUser().finally(() => {
+      clearSession();
+      setIsAuthReady(true);
+    });
   };
 
   const isAuthenticated = Boolean(token && user && role && user.role === role);

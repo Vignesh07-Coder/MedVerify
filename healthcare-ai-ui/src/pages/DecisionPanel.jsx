@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle, XCircle, Beaker, Hospital, FileText } from "lucide-react";
 import PageShell from "../components/layout/PageShell";
 
@@ -11,6 +11,15 @@ export default function DecisionPanel() {
   const [activeTab, setActiveTab] = useState("approved");
   const [doctorNotes, setDoctorNotes] = useState("");
   const [savedNotes, setSavedNotes] = useState("");
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem("medverify_doctor_notes") || "{}");
+      setDoctorNotes(stored.draft || "");
+      setSavedNotes(stored.saved || "");
+    } catch {
+      localStorage.removeItem("medverify_doctor_notes");
+    }
+  }, []);
   const notesTabCount = doctorNotes.trim().length > 0 ? 1 : 0;
 
   const tabs = [
@@ -315,7 +324,13 @@ export default function DecisionPanel() {
             </div>
             <div className="flex gap-3">
               <button
-                onClick={() => setSavedNotes(doctorNotes)}
+                onClick={() => {
+                  setSavedNotes(doctorNotes);
+                  localStorage.setItem(
+                    "medverify_doctor_notes",
+                    JSON.stringify({ draft: doctorNotes, saved: doctorNotes })
+                  );
+                }}
                 className="rounded-3xl bg-slate-950 px-6 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
               >
                 Save Notes
@@ -324,6 +339,7 @@ export default function DecisionPanel() {
                 onClick={() => {
                   setDoctorNotes("");
                   setSavedNotes("");
+                  localStorage.removeItem("medverify_doctor_notes");
                 }}
                 className="rounded-3xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
               >

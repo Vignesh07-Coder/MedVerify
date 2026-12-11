@@ -47,8 +47,21 @@ export default function Dashboard() {
           </button>
           <button
             onClick={() => {
-              setExportStatus("Summary export queued and ready for download.");
-              window.setTimeout(() => setExportStatus(""), 3000);
+              const escape = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+              const rows = [
+                ["Metric", "Value"],
+                ["Active patients", patients.length],
+                ["Critical cases", patients.filter((patient) => patient.severity === "Critical").length],
+                ["Active alerts", alerts.length],
+              ];
+              const blob = new Blob([rows.map((row) => row.map(escape).join(",")).join("\n")], { type: "text/csv;charset=utf-8" });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "medverify-dashboard-summary.csv";
+              link.click();
+              URL.revokeObjectURL(url);
+              setExportStatus("Dashboard summary downloaded.");
             }}
             className="rounded-3xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
           >
