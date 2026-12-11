@@ -1,5 +1,60 @@
 # MedVerify
 
+**Live Application:** https://med-verify-psi.vercel.app/
+
+MedVerify is a full-stack, AI-assisted healthcare triage, medical report OCR, and patient-to-doctor routing platform developed at the **School of Computer Science and Engineering, REVA University**. It connects patient symptom intake and report uploads (via web portals and Twilio WhatsApp webhooks) with role-based dashboards for **Doctors**, **Patients**, and **Administrators**.
+
+## Key Features
+
+- **Role-Based Portals & Authentication:** Separate portals for Doctors, Patients, and Administrators using salted `PBKDF2-HMAC-SHA256` password hashing, 6-digit phone OTP verification, and 7-day bearer tokens validated via `/auth/me`.
+- **Medical Report Upload & EasyOCR Extraction:** Authenticated PDF, JPG, and PNG report uploads (up to 15 MB) and image text extraction using `EasyOCR` and `OpenCV`, with automated emergency-keyword scanning.
+- **Symptom Triage & Red-Flag Detection:** Rule-based severity classification (`HIGH`, `MEDIUM`, `LOW`) and 17 red-flag symptom checks across web and WhatsApp conversational flows (`SymptomFlow`).
+- **Load-Balanced Specialist Routing:** Automated 8-specialty keyword/red-flag scoring (`RoutingService`) with `Emergency Medicine` escalation and capacity-aware doctor selection.
+- **Nearby Emergency Facilities:** Optional Google Maps Places & Distance Matrix integration (`VITE_GOOGLE_MAPS_API_KEY`) to locate nearby emergency hospitals.
+
+## Tech Stack
+
+- **Frontend (`healthcare-ai-ui/`):** React 19, Vite, React Router DOM v7, Tailwind CSS v3, Lucide React, Recharts
+- **Backend (`backend/`):** Python, FastAPI, Pydantic, Redis (with `FakeRedis` in-memory option for local demos), EasyOCR, OpenCV, Twilio SDK
+- **Deployment:** Vercel (frontend + `/api/*` rewrite proxy), Render (`render.yaml`), Docker (`docker-compose.yml`, `backend/Dockerfile`)
+
+## Repository Structure
+
+- `healthcare-ai-ui/` — React + Vite SPA frontend
+- `backend/` — FastAPI REST API, WhatsApp webhook orchestrator, OCR/triage services, and Redis persistence
+- `vercel.json` — Vercel build and `/api/*` rewrite configuration
+- `render.yaml` — Render backend + Redis blueprint
+- `docker-compose.yml` — Local Redis container configuration
+- `FIXES_AND_ROADMAP.md` — Engineering audit, local demo instructions, and roadmap
+
+## Team Members (REVA University – School of CSE)
+
+| Student Name | SRN |
+|---|---|
+| N Vignesh | R23EI030 |
+| A Kushal | R25EI001 |
+| Bhoomika Vijay Navalyal | R26EI801 |
+| Mohammad Omar | R25EI028 |
+
+## Local Development Quick Start
+
+### Backend (FastAPI)
+
+```powershell
+cd backend
+$env:ALLOW_IN_MEMORY_STORE="true"
+$env:PYTHONPATH="."
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+### Frontend (React + Vite)
+
+```powershell
+cd healthcare-ai-ui
+npm install
+npm run dev
+```
+
 ## Security Configuration
 
 Backend APIs for alerts, dashboard stats, reports, and routing require a bearer
